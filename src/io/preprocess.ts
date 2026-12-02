@@ -15,6 +15,8 @@ export interface PreprocessOptions {
   deskew: boolean;
   /** Contraste local adaptatif (CLAHE) à la place de la normalisation globale. */
   clahe: boolean;
+  /** Quart de tour appliqué après l'orientation EXIF (ticket couché sur le côté) : 0, 90 (horaire) ou 270. */
+  quarterTurn: 0 | 90 | 270;
   /** Appelé après chaque étape avec une image PNG (pour le débogage). */
   onStep?: (name: string, image: Buffer) => void | Promise<void>;
   /** Appelé avec un message d'information (angle détecté, rognage ignoré...). */
@@ -28,7 +30,21 @@ export const DEFAULT_PREPROCESS: PreprocessOptions = {
   crop: true,
   deskew: true,
   clahe: false,
+  quarterTurn: 0,
 };
+
+/** Image orientée (EXIF) puis tournée d'un quart de tour éventuel, sans autre traitement. */
+export async function orientImage(input: string | Buffer, quarterTurn: 0 | 90 | 270 = 0): Promise<Buffer> {
+  let img = sharp(input).rotate();
+  if (quarterTurn !== 0) img = sharp(await img.png(INTERMEDIATE_PNG).toBuffer()).rotate(quarterTurn);
+  return img.png(INTERMEDIATE_PNG).toBuffer();
+}
+
+/** Dimensions d'une image après application de l'orientation EXIF. */
+export async function orientedSize(input: string | Buffer): Promise<{ width: number; height: number }> {
+  const { info } = await sharp(input).rotate().raw().toBuffer({ resolveWithObject: true });
+  return { width: info.width, height: info.height };
+}
 
 /** Nom de la dernière étape : l'image envoyée à Tesseract. */
 export const FINAL_STEP = "07-final";
@@ -60,6 +76,10 @@ export async function preprocessImage(
   };
 
   let image: Buffer = await sharp(input).rotate().png(INTERMEDIATE_PNG).toBuffer(); // orientation EXIF
+  if (options.quarterTurn !== 0) {
+    image = await sharp(image).rotate(options.quarterTurn).png(INTERMEDIATE_PNG).toBuffer();
+    options.onInfo?.(`Ticket couché : quart de tour de ${options.quarterTurn}°`);
+  }
   await step("01-orientee", image);
 
   if (options.crop) image = await cropToPaper(image);

@@ -22,7 +22,13 @@ export interface TicketHeader {
 }
 
 export interface MatchOptions {
+  /** Jours acceptés entre la date du ticket et une opération plus TARDIVE (la banque débite après). */
   toleranceDays: number;
+  /**
+   * Jours acceptés pour une opération datée AVANT le ticket. Par défaut égal à
+   * `toleranceDays` (fenêtre symétrique) ; 0 = l'opération n'est jamais antérieure au ticket.
+   */
+  daysBefore?: number;
 }
 
 export type MatchResult =
@@ -41,9 +47,13 @@ export function matchOperation(
   operations: readonly Operation[],
   options: MatchOptions,
 ): MatchResult {
+  const before = options.daysBefore ?? options.toleranceDays;
   const candidates = operations
     .filter((op) => op.amountCents === -ticket.totalCents)
-    .filter((op) => Math.abs(diffDays(ticket.date, op.date)) <= options.toleranceDays)
+    .filter((op) => {
+      const delta = diffDays(ticket.date, op.date); // > 0 : opération après le ticket
+      return delta >= -before && delta <= options.toleranceDays;
+    })
     .filter((op) => ticket.payeeKey === null || op.payeeKey === ticket.payeeKey)
     .sort(
       (a, b) =>

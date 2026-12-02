@@ -231,9 +231,34 @@ export function parseTicket(text: string): ParsedTicket {
   return { storeName, date, totalCents, items, unparsedLines, warnings, check: { itemsSumCents, consistent } };
 }
 
+const MONTHS: Record<string, number> = {
+  janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6,
+  juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12,
+};
+// « 28 novembre 2026 » (accents facultatifs, majuscules acceptées).
+// Le « o » est parfois lu « 0 » par l'OCR (« n0vembre »).
+const TEXT_DATE_RE = /\b(?<d>\d{1,2})(?:er)?\s+(?<mon>[\p{L}0]{3,9})\.?\s+(?<y>\d{4})\b/giu;
+
+function monthNumber(word: string): number | null {
+  const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/0/g, "o");
+  return MONTHS[w] ?? null;
+}
+
 function findDate(lines: readonly string[], warnings: string[]): string | null {
   const found: string[] = [];
   for (const line of lines) {
+    for (const m of line.matchAll(TEXT_DATE_RE)) {
+      const month = monthNumber(m.groups!["mon"]!);
+      if (month === null) continue;
+      const year = Number(m.groups!["y"]);
+      const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${m.groups!["d"]!.padStart(2, "0")}`;
+      try {
+        isoToJulian(iso);
+        if (year >= 2000 && year <= 2100) found.push(iso);
+      } catch {
+        // jour inexistant : on ignore
+      }
+    }
     for (const m of line.matchAll(DATE_RE)) {
       const g = m.groups!;
       const year = g["y"]!.length === 2 ? 2000 + Number(g["y"]) : Number(g["y"]);

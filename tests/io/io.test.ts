@@ -101,6 +101,34 @@ describe("prétraitement", () => {
   });
 });
 
+describe("OCR réel (PaddleOCR, moteur par défaut)", () => {
+  // Ticket debout (haut et étroit) : couché, il devient une photo en paysage.
+  const svg = () => `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="1000">
+      <rect width="100%" height="100%" fill="white"/>
+      <g font-family="Arial, Helvetica, sans-serif" font-size="30" fill="black">
+        <text x="30" y="80">SUPERMARCHE EXEMPLE</text>
+        <text x="30" y="160">Le 12 mars 2026 a 18:42</text>
+        <text x="30" y="260">CROQ CHAT 2KG   12,99</text>
+        <text x="30" y="340">PAIN   1,35</text>
+        <text x="30" y="440">TOTAL TTC   14,34</text>
+      </g></svg>`;
+
+  it("lit un ticket fictif", async () => {
+    const png = join(dir, "paddle.png");
+    await sharp(Buffer.from(svg())).png().toFile(png);
+    const r = await extractTicketText(png);
+    expect(r.text).toContain("14,34");
+    expect(r.status).toBe("ok");
+  }, 120_000);
+
+  it("retrouve l'orientation d'un ticket couché sur le côté", async () => {
+    const png = join(dir, "paddle-couche.png");
+    await sharp(Buffer.from(svg())).rotate(90).png().toFile(png);
+    const r = await extractTicketText(png);
+    expect(r.text).toContain("14,34");
+  }, 120_000);
+});
+
 const tesseractReady =
   existsSync(DEFAULT_OCR_CONFIG.tesseractPath) && existsSync(join(DEFAULT_OCR_CONFIG.tessdataDir, "fra.traineddata"));
 
@@ -117,7 +145,7 @@ describe.skipIf(!tesseractReady)("OCR réel (Tesseract + fra requis)", () => {
       </g></svg>`;
     const png = join(dir, "fake.png");
     await sharp(Buffer.from(svg)).png().toFile(png);
-    const r = await extractTicketText(png);
+    const r = await extractTicketText(png, { engine: "tesseract" });
     expect(r.text).toContain("14,34");
     expect(r.status).toBe("ok");
   }, 60_000);

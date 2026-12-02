@@ -4,11 +4,15 @@ import { extname } from "node:path";
 import { promisify } from "node:util";
 import { assessText, type TextAssessment } from "../core/textQuality.js";
 import { DEFAULT_OCR_CONFIG, runOcr, type OcrConfig } from "./ocr.js";
-import { DEFAULT_PREPROCESS, preprocessImage, type PreprocessOptions } from "./preprocess.js";
+import { isLandscape, pickBestOrientation } from "../core/orientation.js";
+import { runPaddleOcr } from "./paddle.js";
+import { DEFAULT_PREPROCESS, orientImage, orientedSize, preprocessImage, type PreprocessOptions } from "./preprocess.js";
 
 const execFileAsync = promisify(execFile);
 
 export interface ExtractOptions {
+  /** Moteur OCR : PaddleOCR par défaut (repli sur Tesseract si le texte est illisible). */
+  engine?: "paddle" | "tesseract";
   ocr?: OcrConfig;
   /** false pour passer l'image brute à Tesseract (comparaison). */
   preprocess?: boolean | PreprocessOptions;
@@ -34,12 +38,56 @@ export async function extractTicketText(path: string, options: ExtractOptions = 
 }
 
 async function extractImageText(path: string, options: ExtractOptions): Promise<string> {
+  const engine = options.engine ?? "paddle";
+  if (engine === "tesseract") return extractWithTesseract(path, options);
+
+  // PaddleOCR : image orientée seulement (notre prétraitement, conçu pour Tesseract, ne l'aide pas).
+  let paddleText = "";
+  try {
+    paddleText = await extractWithPaddle(path, options);
+  } catch (e) {
+    console.error(`PaddleOCR a échoué (${(e as Error).message}) : repli sur Tesseract.`);
+  }
+  if (assessText(paddleText).usable) return paddleText;
+
+  // Texte illisible : on tente Tesseract et on garde le plus lisible des deux.
+  const fallback = await extractWithTesseract(path, options);
+  return pickBestOrientation([assessText(paddleText), assessText(fallback)]) === 0 ? paddleText : fallback;
+}
+
+/** Orientations à essayer : les trois si la photo est en paysage (ticket couché), sinon aucune rotation. */
+async function candidateTurns(path: string, forced: 0 | 90 | 270): Promise<Array<0 | 90 | 270>> {
+  const { width, height } = await orientedSize(path);
+  return isLandscape(width, height) && forced === 0 ? [0, 90, 270] : [forced];
+}
+
+async function extractWithPaddle(path: string, options: ExtractOptions): Promise<string> {
+  const pre = typeof options.preprocess === "object" ? options.preprocess : DEFAULT_PREPROCESS;
+  const turns = await candidateTurns(path, pre.quarterTurn);
+  const texts: string[] = [];
+  for (const quarterTurn of turns) texts.push(await runPaddleOcr(await orientImage(path, quarterTurn)));
+  const best = pickBestOrientation(texts.map((t) => assessText(t)));
+  if (turns.length > 1) pre.onInfo?.(`Photo en paysage : orientation retenue ${turns[best] ?? 0}°`);
+  return texts[best] ?? "";
+}
+
+async function extractWithTesseract(path: string, options: ExtractOptions): Promise<string> {
   const pre = options.preprocess ?? true;
-  const input =
-    pre === false
-      ? await readFile(path)
-      : await preprocessImage(path, pre === true ? DEFAULT_PREPROCESS : pre);
-  return runOcr(input, options.ocr ?? DEFAULT_OCR_CONFIG);
+  const ocr = options.ocr ?? DEFAULT_OCR_CONFIG;
+  if (pre === false) return runOcr(await readFile(path), ocr);
+
+  const preOptions = pre === true ? DEFAULT_PREPROCESS : pre;
+  // Photo en paysage : le ticket est probablement couché. On lit les trois
+  // orientations possibles et on garde celle dont le texte est le plus lisible.
+  const turns = await candidateTurns(path, preOptions.quarterTurn);
+  const texts: string[] = [];
+  for (const quarterTurn of turns) {
+    const image = await preprocessImage(path, { ...preOptions, quarterTurn });
+    texts.push(await runOcr(image, ocr));
+  }
+  const best = pickBestOrientation(texts.map((t) => assessText(t)));
+  if (turns.length > 1) preOptions.onInfo?.(`Photo en paysage : orientation retenue ${turns[best] ?? 0}°`);
+  return texts[best] ?? "";
 }
 
 /** PDF avec couche texte : extraction directe par pdftotext, sans OCR. */

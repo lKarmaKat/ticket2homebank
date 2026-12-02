@@ -27,6 +27,19 @@ describe("matchOperation", () => {
     expect(matchOperation(ticket, [op(1, "2026-03-14", -3450)], opts)).toEqual({ status: "none" });
   });
 
+  it("fenêtre asymétrique : l'opération n'est jamais antérieure au ticket", () => {
+    const asym = { toleranceDays: 3, daysBefore: 0 };
+    expect(matchOperation(ticket, [op(1, "2026-03-09", -3450)], asym)).toEqual({ status: "none" });
+    expect(matchOperation(ticket, [op(1, "2026-03-10", -3450)], asym)).toMatchObject({ status: "one" });
+    expect(matchOperation(ticket, [op(1, "2026-03-13", -3450)], asym)).toMatchObject({ status: "one" });
+    expect(matchOperation(ticket, [op(1, "2026-03-14", -3450)], asym)).toEqual({ status: "none" });
+  });
+
+  it("sans daysBefore, la fenêtre reste symétrique", () => {
+    expect(matchOperation(ticket, [op(1, "2026-03-07", -3450)], opts)).toMatchObject({ status: "one" });
+    expect(matchOperation(ticket, [op(1, "2026-03-06", -3450)], opts)).toEqual({ status: "none" });
+  });
+
   it("zéro candidate : autre tiers", () => {
     expect(matchOperation(ticket, [op(1, "2026-03-10", -3450, 2)], opts)).toEqual({ status: "none" });
   });

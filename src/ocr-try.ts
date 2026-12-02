@@ -56,7 +56,7 @@ const preprocess: false | PreprocessOptions = raw
       },
     };
 
-const r = await extractTicketText(file, { preprocess, ocr });
+const r = await extractTicketText(file, { preprocess, ocr, engine: "tesseract" }); // outil de débogage Tesseract
 console.error(`Statut : ${r.status} (psm ${ocr.psm})`);
 console.error(`Métriques : ${JSON.stringify(r.assessment.metrics)}`);
 if (r.status === "manual") console.error(`À traiter à la main : ${r.reasons.join(" ; ")}`);

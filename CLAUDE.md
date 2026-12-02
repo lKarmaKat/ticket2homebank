@@ -12,9 +12,9 @@ Outil en ligne de commande qui lit des tickets de caisse dématérialisés (text
 ## Stack
  
 - TypeScript, Node.js
-- `xhb` (npm, `hertzg/node-xhb`) pour lire et écrire le `.xhb`, avec round-trip fidèle octet par octet. Si la lib ne couvre pas un attribut (ventilations, affectations), le conserver tel quel.
+- `xhb` (npm, `hertzg/node-xhb`) pour lire et écrire le `.xhb`, avec round-trip fidèle octet par octet. Si la lib ne couvre pas un attribut (ventilations, affectations), le conserver tel quel. La lib d'origine perdait des attributs récents : un correctif `patch-package` (dossier `patches/`, appliqué à `npm install`) les conserve, et un contrôle d'intégrité refuse toute écriture si le fichier ne survit pas à un aller-retour.
 - Texte des PDF : `pdfplumber` ou `pdftotext` (appelés en sous-processus) ou lib Node équivalente.
-- OCR des images : Tesseract (local), langue `fra`. Prétraitement possible (niveaux de gris, redressement).
+- OCR des images : PaddleOCR en local (`@gutenye/ocr-node`, modèles PP-OCR exécutés par onnxruntime, fournis par le paquet npm : rien n'est envoyé hors de la machine), en moteur par défaut, sur l'image seulement orientée (EXIF, et quart de tour pour les photos en paysage) : notre prétraitement n'aide pas ce moteur. Repli sur Tesseract (local, langue `fra`, avec prétraitement : rognage, redressement, contraste) si le texte est illisible ou si PaddleOCR échoue.
 - LLM local : Ollama sur `http://localhost:11434`, appel via `/api/chat` avec `format` (JSON schema) pour forcer une réponse structurée. Modèle configurable (par défaut un modèle 7-8B multilingue).
 - Tests : Vitest.
 ## Pipeline

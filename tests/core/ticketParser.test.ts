@@ -122,6 +122,23 @@ describe("parseTicket : cas limites", () => {
     expect(parseTicket("Ticket du 31/02/2026\n03 ARTICLE 1,00").date).toBeNull();
   });
 
+  it("date écrite en toutes lettres", () => {
+    expect(parseTicket("Le 28 novembre 2026 à 19:00:38").date).toBe("2026-11-28");
+    expect(parseTicket("le 1er décembre 2026").date).toBe("2026-12-01");
+    expect(parseTicket("Le 3 AOÛT 2026").date).toBe("2026-08-03");
+    expect(parseTicket("Le 12 fevrier. 2026").date).toBe("2026-02-12");
+  });
+
+  it("tolère un zéro à la place du o dans le mois", () => {
+    expect(parseTicket("Le 28 n0vembre 2026 a 15:23:43").date).toBe("2026-11-28");
+    expect(parseTicket("Le 3 d0cembre 2026").date).toBeNull(); // d0cembre n'est pas decembre : pas de deviner
+  });
+
+  it("refuse un mois inconnu ou un jour inexistant en toutes lettres", () => {
+    expect(parseTicket("Le 28 bonjour 2026").date).toBeNull();
+    expect(parseTicket("Le 31 février 2026").date).toBeNull();
+  });
+
   it("date à deux chiffres d'année, et séparateurs variés", () => {
     expect(parseTicket("le 05.11.26 à 10h").date).toBe("2026-11-05");
     expect(parseTicket("le 5-1-2026").date).toBe("2026-01-05");
