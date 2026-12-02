@@ -134,6 +134,10 @@ describe("parseTicket : cas limites", () => {
     expect(parseTicket("Le 3 d0cembre 2026").date).toBeNull(); // d0cembre n'est pas decembre : pas de deviner
   });
 
+  it("date collée à l'heure (« 2026a 18:26 »)", () => {
+    expect(parseTicket("Le 24 n0vembre 2026a 18:26:36").date).toBe("2026-11-24");
+  });
+
   it("refuse un mois inconnu ou un jour inexistant en toutes lettres", () => {
     expect(parseTicket("Le 28 bonjour 2026").date).toBeNull();
     expect(parseTicket("Le 31 février 2026").date).toBeNull();
@@ -186,5 +190,43 @@ describe("foldDiscounts", () => {
     const t = parseTicket("03 YAOURT 3,20\nRemise en montant 0,60-\n03 TOTAL 2,60");
     foldDiscounts(t.items);
     expect(t.items[0]!.amountCents).toBe(320);
+  });
+});
+
+
+describe("parseTicket : sorties de PaddleOCR (sans code de rayon)", () => {
+  const head =
+    "Auchan\nVous avez été accueilli par SCO\nLe 24 novembre 2026 à 18:26:36\nCaisse : 132 Ticket : 62666\nHôte(sse) : 11501\n";
+
+  it("trouve les articles sans code de rayon, depuis l'en-tête jusqu'au total", () => {
+    const t = parseTicket(head + "SAC NOIR BRETELLES 0,10\nKRONENBOURG BOITE 5 1,20\nTotal 1,30\n");
+    expect(t.items).toHaveLength(2);
+    expect(t.check.consistent).toBe(true);
+  });
+
+  it("retient des prix sans libellé seulement si la somme tombe juste", () => {
+    const ok = parseTicket(head + "SAC NOIR BRETELLES 0,10\n1,20\n3,90\nTotal 5,20\n");
+    expect(ok.check.consistent).toBe(true);
+    expect(ok.items.filter((i) => i.label === "(libellé illisible)")).toHaveLength(2);
+    const ko = parseTicket(head + "SAC NOIR BRETELLES 0,10\n1,20\n3,90\nTotal 9,99\n");
+    expect(ko.check.consistent).toBe(false);
+    expect(ko.items).toHaveLength(1);
+  });
+
+  it("« TOTAL A PAYER » prime sur « Total Alimentaire »", () => {
+    const t = parseTicket("Total Alimentaire 12,36\nTotal Non Alimentaire 0,25\n6 ARTICLES TOTAL A PAYER 12,61\n");
+    expect(t.totalCents).toBe(1261);
+  });
+
+  it("date collée à l'heure (« 2026a 18:26 »)", () => {
+    expect(parseTicket("Le 24 n0vembre 2026a 18:26:36").date).toBe("2026-11-24");
+  });
+});
+
+describe("parseTicket : « Total » mal lu", () => {
+  it("reconnaît lotal / T0tal, pas « TOTAL TVA »", () => {
+    expect(parseTicket("lotal 11,59").totalCents).toBe(1159);
+    expect(parseTicket("T0tal 3,50").totalCents).toBe(350);
+    expect(parseTicket("TOTAL TVA 1,13").totalCents).toBeNull();
   });
 });

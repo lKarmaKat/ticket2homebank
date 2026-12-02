@@ -51,7 +51,12 @@ const LOOSE_ARTICLE_RE = /^\W*(?:\S{1,3}\s+){0,2}?(?<label>\p{L}{3}.*)$/u;
 const QUANTITY_LINE_RE =
   /^\W*(?<qty>\d{1,3})\s+(?<unit>\d{1,5}\s?[.,]\s?\d{2})\s+(?<total>\d{1,6}\s?[.,]\s?\d{2})\W*$/;
 const DISCOUNT_RE = /^\W*(?:\S{1,3}\s+){0,2}?(?<label>remise\b.*)$/iu;
-const TOTAL_RE = /\btotal\b(?!\s*(?:tva|ht))/i;
+// Tolère les confusions d'OCR (« lotal », « T0tal »).
+const TOTAL_RE = /\b[tlI1][o0][tlI1][a4]l\b(?!\s*(?:tva|ht))/i;
+/** Dernières lignes de l'en-tête d'un ticket (après elles commencent les articles). */
+const HEADER_END_RE = /h[oô0]te\s*\(?sse\)?|\bcaisse\b|\bticket\b|accueilli/i;
+/** Ligne qui ne contient qu'un montant (libellé non lu). */
+const PRICE_ONLY_RE = /^\W*\d{1,6}\s?[.,]\s?\d{2}\W*$/;
 const DATE_RE = /\b(?<d>\d{1,2})[/.\-](?<m>\d{1,2})[/.\-](?<y>\d{4}|\d{2})\b/g;
 
 interface AmountMatch {
@@ -81,12 +86,22 @@ function cleanLabel(label: string): string {
     .trim();
 }
 
+function isHeaderLine(line: string): boolean {
+  return (
+    HEADER_END_RE.test(line) ||
+    new RegExp(DATE_RE.source).test(line) ||
+    new RegExp(TEXT_DATE_RE.source, "iu").test(line)
+  );
+}
+
 export function parseTicket(text: string): ParsedTicket {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "");
   const warnings: string[] = [];
 
   const date = findDate(lines, warnings);
-  const totalIdx = lines.findIndex((l) => TOTAL_RE.test(l) && findAmounts(l).length > 0);
+  // « TOTAL A PAYER » prime sur les sous-totaux (« Total Alimentaire »...).
+  const payIdx = lines.findIndex((l) => /total\s+[aà]\s+payer/i.test(l) && findAmounts(l).length > 0);
+  const totalIdx = payIdx >= 0 ? payIdx : lines.findIndex((l) => TOTAL_RE.test(l) && findAmounts(l).length > 0);
   const totalLines = lines.filter((l) => TOTAL_RE.test(l) && findAmounts(l).length > 0);
   let totalCents: Cents | null = null;
   if (totalIdx >= 0) {
@@ -109,6 +124,10 @@ export function parseTicket(text: string): ParsedTicket {
       (findAmounts(l).length > 0 || (i + 1 < end && QUANTITY_LINE_RE.test(lines[i + 1]!))),
   );
   if (start < 0) start = end;
+  // Aucun code de rayon lu : on remonte depuis le total jusqu'à l'en-tête (caisse, ticket, date...).
+  if (start === end) {
+    while (start > 0 && !isHeaderLine(lines[start - 1]!)) start--;
+  }
   // Remonte sur les lignes à montant collées au début de la zone (code de rayon abîmé sur la première).
   while (start > 0 && findAmounts(lines[start - 1]!).length > 0 && LOOSE_ARTICLE_RE.test(lines[start - 1]!)) start--;
   // Le nom du magasin se cherche dans l'en-tête seulement, jamais parmi les articles.
@@ -221,6 +240,21 @@ export function parseTicket(text: string): ParsedTicket {
   }
   if (pending) unparsedLines.push(pending.raw);
 
+  // Prix lus sans leur libellé : on ne les retient que s'ils font exactement le compte.
+  if (totalCents !== null) {
+    const orphans = unparsedLines.filter((l) => PRICE_ONLY_RE.test(l));
+    if (orphans.length > 0 && sumCents(items.map((it) => it.amountCents)) !== totalCents) {
+      const orphanCents = orphans.map((l) => findAmounts(l)[0]!.cents);
+      if (sumCents(items.map((it) => it.amountCents)) + sumCents(orphanCents) === totalCents) {
+        orphans.forEach((raw, k) => {
+          items.push({ kind: "article", label: "(libellé illisible)", amountCents: orphanCents[k]!, quantity: null, unitCents: null, code: null, raw });
+          unparsedLines.splice(unparsedLines.indexOf(raw), 1);
+        });
+        warnings.push(`${orphans.length} prix lu(s) sans libellé, retenus car la somme tombe juste.`);
+      }
+    }
+  }
+
   const itemsSumCents = sumCents(items.map((it) => it.amountCents));
   const consistent = totalCents === null ? null : itemsSumCents === totalCents;
   if (consistent === false) {
@@ -237,7 +271,7 @@ const MONTHS: Record<string, number> = {
 };
 // « 28 novembre 2026 » (accents facultatifs, majuscules acceptées).
 // Le « o » est parfois lu « 0 » par l'OCR (« n0vembre »).
-const TEXT_DATE_RE = /\b(?<d>\d{1,2})(?:er)?\s+(?<mon>[\p{L}0]{3,9})\.?\s+(?<y>\d{4})\b/giu;
+const TEXT_DATE_RE = /\b(?<d>\d{1,2})(?:er)?\s+(?<mon>[\p{L}0]{3,9})\.?\s*(?<y>\d{4})(?!\d)/giu;
 
 function monthNumber(word: string): number | null {
   const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/0/g, "o");

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Ocr from "@gutenye/ocr-node";
 import sharp from "sharp";
+import { groupIntoLines } from "../core/lineLayout.js";
 
 /**
  * OCR local PaddleOCR (modèles PP-OCR exécutés par onnxruntime, sur la machine).
@@ -45,7 +46,7 @@ export async function runPaddleOcr(image: Buffer): Promise<string> {
     const file = join(dir, "in.png");
     await sharp(await toRgbPng(image)).toFile(file);
     const result = await ocr.detect(file);
-    return result.texts.map((l: { text: string }) => l.text).join("\n");
+    return groupIntoLines(result.texts.map((l: { text: string; box?: number[][] }) => ({ text: l.text, box: l.box }))).join("\n");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
