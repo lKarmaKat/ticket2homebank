@@ -7,9 +7,11 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ocr": "tsx src/ocr-try.ts"
   },
   "dependencies": {
+    "sharp": "^0.35.6",
     "xhb": "^2.1.1"
   },
   "devDependencies": {

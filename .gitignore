@@ -25,3 +25,6 @@ config.local.*
 *.log
 .DS_Store
 Thumbs.db
+
+# Modèles de langue Tesseract (téléchargés)
+tessdata/
