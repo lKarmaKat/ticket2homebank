@@ -1,0 +1,27 @@
+# Dépendances et build
+node_modules/
+dist/
+coverage/
+
+# Données personnelles : ne jamais committer
+*.xhb
+*.xhb.bak
+*.nouveau.xhb
+tickets/
+inbox/
+*.pdf
+*.png
+*.jpg
+*.jpeg
+
+# Config et état locaux
+.env
+.env.*
+config.local.*
+.processed/
+
+# Divers
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
