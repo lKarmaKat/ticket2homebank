@@ -1,0 +1,275 @@
+diff --git a/node_modules/xhb/dist/entities/account.d.ts b/node_modules/xhb/dist/entities/account.d.ts
+index 137c64c..f59beb0 100644
+--- a/node_modules/xhb/dist/entities/account.d.ts
++++ b/node_modules/xhb/dist/entities/account.d.ts
+@@ -11,6 +11,11 @@ export interface Account {
+     bankName: gCharP;
+     startingBalance: gDouble;
+     overdraftLimit: gDouble;
++    maximumBalance?: gDouble;
++    reconciledDate?: gUInt32;
++    website?: gCharP;
++    group?: gUInt32;
++    creditCardDay?: gUInt32;
+     chequeBookNumber1: gUInt32;
+     chequeBookNumber2: gUInt32;
+     notes: gCharP;
+diff --git a/node_modules/xhb/dist/entities/account.js b/node_modules/xhb/dist/entities/account.js
+index 35a7fca..8585a13 100644
+--- a/node_modules/xhb/dist/entities/account.js
++++ b/node_modules/xhb/dist/entities/account.js
+@@ -39,6 +39,12 @@ function parseAccount({ attributes }) {
+         bankName: (0, _parse_1.parseGCharP)(attributes.bankname),
+         startingBalance: (0, _parse_1.parseGDouble)(attributes.initial),
+         overdraftLimit: (0, _parse_1.parseGDouble)(attributes.minimum),
++        /* attributs des versions récentes de HomeBank (patch ticket2homebank) */
++        maximumBalance: (0, _parse_1.parseGDouble)(attributes.maximum),
++        reconciledDate: (0, _parse_1.atoi)(attributes.rdate),
++        website: (0, _parse_1.parseGCharP)(attributes.website),
++        group: (0, _parse_1.atoi)(attributes.grp),
++        creditCardDay: (0, _parse_1.atoi)(attributes.ccday),
+         chequeBookNumber1: (0, _parse_1.atoi)(attributes.cheque1),
+         chequeBookNumber2: (0, _parse_1.atoi)(attributes.cheque2),
+         notes: (0, _parse_1.parseGCharP)(attributes.notes),
+@@ -46,5 +52,5 @@ function parseAccount({ attributes }) {
+     };
+ }
+ exports.parseAccount = parseAccount;
+-const serializeAccount = (account) => (0, _serialize_1.hb_xml_tag)('<account', (0, _serialize_1.hb_xml_attr_int)('key', account.key), (0, _serialize_1.hb_xml_attr_int)('flags', account.flags), (0, _serialize_1.hb_xml_attr_int)('pos', account.displayPosition), (0, _serialize_1.hb_xml_attr_int)('type', account.type), (0, _serialize_1.hb_xml_attr_int)('curr', account.currency), (0, _serialize_1.hb_xml_attr_txt)('name', account.name), (0, _serialize_1.hb_xml_attr_txt)('number', account.bankNumber), (0, _serialize_1.hb_xml_attr_txt)('bankname', account.bankName), (0, _serialize_1.hb_xml_attr_amt)('initial', account.startingBalance), (0, _serialize_1.hb_xml_attr_amt)('minimum', account.overdraftLimit), (0, _serialize_1.hb_xml_attr_int)('cheque1', account.chequeBookNumber1), (0, _serialize_1.hb_xml_attr_int)('cheque2', account.chequeBookNumber2), (0, _serialize_1.hb_xml_attr_txt_crlf)('notes', account.notes), (0, _serialize_1.hb_xml_attr_int)('tpl', account.defaultTemplate));
++const serializeAccount = (account) => (0, _serialize_1.hb_xml_tag)('<account', (0, _serialize_1.hb_xml_attr_int)('key', account.key), (0, _serialize_1.hb_xml_attr_int)('flags', account.flags), (0, _serialize_1.hb_xml_attr_int)('pos', account.displayPosition), (0, _serialize_1.hb_xml_attr_int)('type', account.type), (0, _serialize_1.hb_xml_attr_int)('curr', account.currency), (0, _serialize_1.hb_xml_attr_txt)('name', account.name), (0, _serialize_1.hb_xml_attr_txt)('number', account.bankNumber), (0, _serialize_1.hb_xml_attr_txt)('bankname', account.bankName), (0, _serialize_1.hb_xml_attr_amt)('initial', account.startingBalance), (0, _serialize_1.hb_xml_attr_amt)('minimum', account.overdraftLimit), (0, _serialize_1.hb_xml_attr_amt)('maximum', account.maximumBalance), (0, _serialize_1.hb_xml_attr_int)('cheque1', account.chequeBookNumber1), (0, _serialize_1.hb_xml_attr_int)('cheque2', account.chequeBookNumber2), (0, _serialize_1.hb_xml_attr_txt)('website', account.website), (0, _serialize_1.hb_xml_attr_txt_crlf)('notes', account.notes), (0, _serialize_1.hb_xml_attr_int)('tpl', account.defaultTemplate), (0, _serialize_1.hb_xml_attr_int)('grp', account.group), (0, _serialize_1.hb_xml_attr_int)('ccday', account.creditCardDay), (0, _serialize_1.hb_xml_attr_int)('rdate', account.reconciledDate));
+ exports.serializeAccount = serializeAccount;
+diff --git a/node_modules/xhb/dist/entities/archive.d.ts b/node_modules/xhb/dist/entities/archive.d.ts
+index 53e1855..c6fbe33 100644
+--- a/node_modules/xhb/dist/entities/archive.d.ts
++++ b/node_modules/xhb/dist/entities/archive.d.ts
+@@ -4,13 +4,17 @@ export interface Archive {
+     key: gUInt32;
+     amount: gDouble;
+     account: gUInt32;
++    destinationAmount?: gDouble;
+     destinationAccount: gUInt32;
+     payMode: gUShort;
++    groupFlags?: gUShort;
+     status: gUShort;
+     flags: gUShort;
+     payee: gUInt32;
+     category: gUInt32;
+     memo: gCharP;
++    info?: gCharP;
++    recurrenceFlags?: gUShort;
+     tags: gCharP[];
+     scheduledNextDate: gUInt32;
+     scheduledEveryNumber: gUShort;
+@@ -18,6 +22,8 @@ export interface Archive {
+     scheduledStopAfter: gUShort;
+     scheduledWeekend: gUShort;
+     scheduledGap: gUShort;
++    scheduledOrdinal?: gUShort;
++    scheduledWeekday?: gUShort;
+     splits: ArchiveSplit[];
+ }
+ export interface ArchiveSplit {
+diff --git a/node_modules/xhb/dist/entities/archive.js b/node_modules/xhb/dist/entities/archive.js
+index 8247929..d58eb7e 100644
+--- a/node_modules/xhb/dist/entities/archive.js
++++ b/node_modules/xhb/dist/entities/archive.js
+@@ -57,13 +57,18 @@ function parseArchive({ attributes }) {
+         key: (0, _parse_1.atoi)(attributes.key),
+         amount: (0, _parse_1.parseGDouble)(attributes.amount),
+         account: (0, _parse_1.atoi)(attributes.account),
++        destinationAmount: (0, _parse_1.parseGDouble)(attributes.damt),
+         destinationAccount: (0, _parse_1.atoi)(attributes.dst_account),
+         payMode: (0, _parse_1.atoi)(attributes.paymode),
++        groupFlags: (0, _parse_1.atoi)(attributes.grpflg),
+         status: (0, _parse_1.atoi)(attributes.st),
+         flags: (0, _parse_1.atoi)(attributes.flags),
+         payee: (0, _parse_1.atoi)(attributes.payee),
+         category: (0, _parse_1.atoi)(attributes.category),
+         memo: (0, _parse_1.parseGCharP)(attributes.wording),
++        /* info et recflg : versions récentes de HomeBank (patch ticket2homebank) */
++        info: (0, _parse_1.parseGCharP)(attributes.info),
++        recurrenceFlags: (0, _parse_1.atoi)(attributes.recflg),
+         tags,
+         scheduledNextDate: (0, _parse_1.atoi)(attributes.nextdate),
+         scheduledEveryNumber: (0, _parse_1.atoi)(attributes.every),
+@@ -71,6 +76,8 @@ function parseArchive({ attributes }) {
+         scheduledStopAfter: (0, _parse_1.atoi)(attributes.limit),
+         scheduledWeekend: (0, _parse_1.atoi)(attributes.weekend),
+         scheduledGap: (0, _parse_1.atoi)(attributes.gap),
++        scheduledOrdinal: (0, _parse_1.atoi)(attributes.ordn),
++        scheduledWeekday: (0, _parse_1.atoi)(attributes.wkdy),
+         splits,
+     };
+     if (hasSplits) {
+@@ -87,6 +94,6 @@ const archiveSplitsToSplits = (aSplits) => aSplits.map((aSplit) => ({
+ const serializeArchive = (archive) => {
+     const tags = (0, _serialize_1.tags_toStr)(archive.tags);
+     const splits = archiveSplitsToSplits(archive.splits);
+-    return (0, _serialize_1.hb_xml_tag)('<fav', (0, _serialize_1.hb_xml_attr_int)('key', archive.key), (0, _serialize_1.hb_xml_attr_amt)('amount', archive.amount), (0, _serialize_1.hb_xml_attr_int)('account', archive.account), (0, _serialize_1.hb_xml_attr_int)('dst_account', archive.destinationAccount), (0, _serialize_1.hb_xml_attr_int)('paymode', archive.payMode), (0, _serialize_1.hb_xml_attr_int)('st', archive.status), (0, _serialize_1.hb_xml_attr_int)('flags', archive.flags), (0, _serialize_1.hb_xml_attr_int)('payee', archive.payee), (0, _serialize_1.hb_xml_attr_int)('category', archive.category), (0, _serialize_1.hb_xml_attr_txt)('wording', archive.memo), tags && (0, _serialize_1.hb_xml_attr_txt)('tags', tags), (0, _serialize_1.hb_xml_attr_int)('nextdate', archive.scheduledNextDate), (0, _serialize_1.hb_xml_attr_int)('every', archive.scheduledEveryNumber), (0, _serialize_1.hb_xml_attr_int)('unit', archive.scheduledEveryUnit), (0, _serialize_1.hb_xml_attr_int)('limit', archive.scheduledStopAfter), (0, _serialize_1.hb_xml_attr_int)('weekend', archive.scheduledWeekend), (0, _serialize_1.hb_xml_attr_int)('gap', archive.scheduledGap), splits && (0, _serialize_1.hb_xml_attrs_splits)(splits));
++    return (0, _serialize_1.hb_xml_tag)('<fav', (0, _serialize_1.hb_xml_attr_int)('key', archive.key), (0, _serialize_1.hb_xml_attr_amt)('amount', archive.amount), (0, _serialize_1.hb_xml_attr_int)('account', archive.account), (0, _serialize_1.hb_xml_attr_amt)('damt', archive.destinationAmount), (0, _serialize_1.hb_xml_attr_int)('dst_account', archive.destinationAccount), (0, _serialize_1.hb_xml_attr_int)('paymode', archive.payMode), (0, _serialize_1.hb_xml_attr_int)('grpflg', archive.groupFlags), (0, _serialize_1.hb_xml_attr_int)('st', archive.status), (0, _serialize_1.hb_xml_attr_int)('flags', archive.flags), (0, _serialize_1.hb_xml_attr_int)('payee', archive.payee), (0, _serialize_1.hb_xml_attr_int)('category', archive.category), (0, _serialize_1.hb_xml_attr_txt)('wording', archive.memo), (0, _serialize_1.hb_xml_attr_txt)('info', archive.info), tags && (0, _serialize_1.hb_xml_attr_txt)('tags', tags), (0, _serialize_1.hb_xml_attr_int)('recflg', archive.recurrenceFlags), (0, _serialize_1.hb_xml_attr_int)('nextdate', archive.scheduledNextDate), (0, _serialize_1.hb_xml_attr_int)('every', archive.scheduledEveryNumber), (0, _serialize_1.hb_xml_attr_int)('unit', archive.scheduledEveryUnit), (0, _serialize_1.hb_xml_attr_int)('limit', archive.scheduledStopAfter), (0, _serialize_1.hb_xml_attr_int)('weekend', archive.scheduledWeekend), (0, _serialize_1.hb_xml_attr_int)('gap', archive.scheduledGap), (0, _serialize_1.hb_xml_attr_int)('ordn', archive.scheduledOrdinal), (0, _serialize_1.hb_xml_attr_int)('wkdy', archive.scheduledWeekday), splits && (0, _serialize_1.hb_xml_attrs_splits)(splits));
+ };
+ exports.serializeArchive = serializeArchive;
+diff --git a/node_modules/xhb/dist/entities/assign.d.ts b/node_modules/xhb/dist/entities/assign.d.ts
+index 7ec9a49..b67fa7a 100644
+--- a/node_modules/xhb/dist/entities/assign.d.ts
++++ b/node_modules/xhb/dist/entities/assign.d.ts
+@@ -1,15 +1,19 @@
+ import { Node } from 'xml-parser';
+ import { PayMode } from './operation';
+ import { VolatileXHB } from '../index';
+-import type { gCharP, gUInt32, gUShort } from './_g_types';
++import type { gCharP, gDouble, gUInt32, gUShort } from './_g_types';
+ export interface Assign {
+     key: gUInt32;
+     flags: gUShort;
++    position?: gUInt32;
+     field: gUShort;
+     name: gCharP;
++    notes?: gCharP;
+     payee: gUInt32;
+     category: gUInt32;
+     payMode: PayMode;
++    amount?: gDouble;
++    tags?: gCharP[];
+ }
+ export declare enum AssignField {
+     MEMO,
+diff --git a/node_modules/xhb/dist/entities/assign.js b/node_modules/xhb/dist/entities/assign.js
+index 6c2995e..2674e5a 100644
+--- a/node_modules/xhb/dist/entities/assign.js
++++ b/node_modules/xhb/dist/entities/assign.js
+@@ -23,11 +23,16 @@ function parseAssign({ attributes }, xhb) {
+     const entry = {
+         key: (0, _parse_1.atoi)(attributes.key),
+         flags: (0, _parse_1.atoi)(attributes.flags),
++        /* position (priorité) et montant : versions récentes de HomeBank (patch ticket2homebank) */
++        position: attributes.pos === undefined ? undefined : (0, _parse_1.atoi)(attributes.pos),
+         field: (0, _parse_1.atoi)(attributes.field),
+         name: (0, _parse_1.parseGCharP)(attributes.name),
++        notes: (0, _parse_1.parseGCharP)(attributes.notes),
+         payee: (0, _parse_1.atoi)(attributes.payee),
+         category: (0, _parse_1.atoi)(attributes.category),
+         payMode: (0, _parse_1.atoi)(attributes.paymode),
++        amount: (0, _parse_1.parseGDouble)(attributes.amount),
++        tags: attributes.tags ? (0, _parse_1.parseGCharP)(attributes.tags).split(' ') : [],
+     };
+     /* in v08 exact moved to flag */
+     if (parseFloat(xhb.versions.file) <= 0.7) {
+@@ -39,5 +44,5 @@ function parseAssign({ attributes }, xhb) {
+     return entry;
+ }
+ exports.parseAssign = parseAssign;
+-const serializeAssign = (assign) => (0, _serialize_1.hb_xml_tag)('<asg', (0, _serialize_1.hb_xml_attr_int)('key', assign.key), (0, _serialize_1.hb_xml_attr_int)('flags', assign.flags), (0, _serialize_1.hb_xml_attr_int)('field', assign.field), (0, _serialize_1.hb_xml_attr_txt)('name', assign.name), (0, _serialize_1.hb_xml_attr_int)('payee', assign.payee), (0, _serialize_1.hb_xml_attr_int)('category', assign.category), (0, _serialize_1.hb_xml_attr_int)('paymode', assign.payMode));
++const serializeAssign = (assign) => (0, _serialize_1.hb_xml_tag)('<asg', (0, _serialize_1.hb_xml_attr_int)('key', assign.key), (0, _serialize_1.hb_xml_attr_int)('flags', assign.flags), (0, _serialize_1.hb_xml_attr_int0)('pos', assign.position), (0, _serialize_1.hb_xml_attr_int)('field', assign.field), (0, _serialize_1.hb_xml_attr_txt)('name', assign.name), (0, _serialize_1.hb_xml_attr_txt)('notes', assign.notes), (0, _serialize_1.hb_xml_attr_int)('payee', assign.payee), (0, _serialize_1.hb_xml_attr_int)('category', assign.category), (0, _serialize_1.hb_xml_attr_int)('paymode', assign.payMode), (0, _serialize_1.hb_xml_attr_amt)('amount', assign.amount), (0, _serialize_1.tags_toStr)(assign.tags) && (0, _serialize_1.hb_xml_attr_txt)('tags', (0, _serialize_1.tags_toStr)(assign.tags)));
+ exports.serializeAssign = serializeAssign;
+diff --git a/node_modules/xhb/dist/entities/operation.d.ts b/node_modules/xhb/dist/entities/operation.d.ts
+index 7635106..06d0574 100644
+--- a/node_modules/xhb/dist/entities/operation.d.ts
++++ b/node_modules/xhb/dist/entities/operation.d.ts
+@@ -4,8 +4,10 @@ export interface Operation {
+     date: gUInt32;
+     amount: gDouble;
+     account: gUInt32;
++    destinationAmount?: gDouble;
+     destinationAccount: gUInt32;
+     payMode: gUShort;
++    groupFlags?: gUShort;
+     status: gUShort;
+     flags: gUShort;
+     payee: gUInt32;
+diff --git a/node_modules/xhb/dist/entities/operation.js b/node_modules/xhb/dist/entities/operation.js
+index cbdb85b..ac9690d 100644
+--- a/node_modules/xhb/dist/entities/operation.js
++++ b/node_modules/xhb/dist/entities/operation.js
+@@ -52,8 +52,11 @@ function parseOperation({ attributes }) {
+         date: (0, _parse_1.atoi)(attributes.date),
+         amount: (0, _parse_1.parseGDouble)(attributes.amount),
+         account: (0, _parse_1.atoi)(attributes.account),
++        /* damt et grpflg : écrits par HomeBank, ignorés par la version d'origine (patch ticket2homebank) */
++        destinationAmount: (0, _parse_1.parseGDouble)(attributes.damt),
+         destinationAccount: (0, _parse_1.atoi)(attributes.dst_account),
+         payMode: (0, _parse_1.atoi)(attributes.paymode),
++        groupFlags: (0, _parse_1.atoi)(attributes.grpflg),
+         status: (0, _parse_1.atoi)(attributes.st),
+         flags: (0, _parse_1.atoi)(attributes.flags),
+         payee: (0, _parse_1.atoi)(attributes.payee),
+@@ -78,6 +81,6 @@ const operationSplitsToSplits = (aSplits) => aSplits.map((aSplit) => ({
+ const serializeOperation = (operation) => {
+     const tags = (0, _serialize_1.tags_toStr)(operation.tags);
+     const splits = operationSplitsToSplits(operation.splits);
+-    return (0, _serialize_1.hb_xml_tag)('<ope', (0, _serialize_1.hb_xml_attr_int)('date', operation.date), (0, _serialize_1.hb_xml_attr_amt)('amount', operation.amount), (0, _serialize_1.hb_xml_attr_int)('account', operation.account), (0, _serialize_1.hb_xml_attr_int)('dst_account', operation.destinationAccount), (0, _serialize_1.hb_xml_attr_int)('paymode', operation.payMode), (0, _serialize_1.hb_xml_attr_int)('st', operation.status), (0, _serialize_1.hb_xml_attr_int)('flags', operation.flags), (0, _serialize_1.hb_xml_attr_int)('payee', operation.payee), (0, _serialize_1.hb_xml_attr_int)('category', operation.category), (0, _serialize_1.hb_xml_attr_txt)('wording', operation.memo), (0, _serialize_1.hb_xml_attr_txt)('info', operation.info), tags && (0, _serialize_1.hb_xml_attr_txt)('tags', tags), (0, _serialize_1.hb_xml_attr_int)('kxfer', operation.kxfer), splits && (0, _serialize_1.hb_xml_attrs_splits)(splits));
++    return (0, _serialize_1.hb_xml_tag)('<ope', (0, _serialize_1.hb_xml_attr_int)('date', operation.date), (0, _serialize_1.hb_xml_attr_amt)('amount', operation.amount), (0, _serialize_1.hb_xml_attr_int)('account', operation.account), (0, _serialize_1.hb_xml_attr_amt)('damt', operation.destinationAmount), (0, _serialize_1.hb_xml_attr_int)('dst_account', operation.destinationAccount), (0, _serialize_1.hb_xml_attr_int)('paymode', operation.payMode), (0, _serialize_1.hb_xml_attr_int)('grpflg', operation.groupFlags), (0, _serialize_1.hb_xml_attr_int)('st', operation.status), (0, _serialize_1.hb_xml_attr_int)('flags', operation.flags), (0, _serialize_1.hb_xml_attr_int)('payee', operation.payee), (0, _serialize_1.hb_xml_attr_int)('category', operation.category), (0, _serialize_1.hb_xml_attr_txt)('wording', operation.memo), (0, _serialize_1.hb_xml_attr_txt)('info', operation.info), tags && (0, _serialize_1.hb_xml_attr_txt)('tags', tags), (0, _serialize_1.hb_xml_attr_int)('kxfer', operation.kxfer), splits && (0, _serialize_1.hb_xml_attrs_splits)(splits));
+ };
+ exports.serializeOperation = serializeOperation;
+diff --git a/node_modules/xhb/dist/entities/payee.d.ts b/node_modules/xhb/dist/entities/payee.d.ts
+index a0c2454..6f8b77a 100644
+--- a/node_modules/xhb/dist/entities/payee.d.ts
++++ b/node_modules/xhb/dist/entities/payee.d.ts
+@@ -2,9 +2,11 @@ import { Node } from 'xml-parser';
+ import type { gCharP, gUInt32, gUShort } from './_g_types';
+ export interface Payee {
+     key: gUInt32;
++    flags?: gUShort;
+     name: gCharP;
+     payMode: gUShort;
+     category: gUInt32;
++    notes?: gCharP;
+ }
+ export declare function parsePayee({ attributes }: Node): Payee;
+ export declare const serializePayee: (payee: Payee) => string;
+diff --git a/node_modules/xhb/dist/entities/payee.js b/node_modules/xhb/dist/entities/payee.js
+index d8dbfea..20d78a0 100644
+--- a/node_modules/xhb/dist/entities/payee.js
++++ b/node_modules/xhb/dist/entities/payee.js
+@@ -6,11 +6,13 @@ const _serialize_1 = require("./_serialize");
+ function parsePayee({ attributes }) {
+     return {
+         key: (0, _parse_1.atoi)(attributes.key),
++        flags: (0, _parse_1.atoi)(attributes.flags),
+         name: (0, _parse_1.parseGCharP)(attributes.name),
+         payMode: (0, _parse_1.atoi)(attributes.paymode),
+         category: (0, _parse_1.atoi)(attributes.category),
++        notes: (0, _parse_1.parseGCharP)(attributes.notes),
+     };
+ }
+ exports.parsePayee = parsePayee;
+-const serializePayee = (payee) => (0, _serialize_1.hb_xml_tag)('<pay', (0, _serialize_1.hb_xml_attr_int)('key', payee.key), (0, _serialize_1.hb_xml_attr_txt)('name', payee.name), (0, _serialize_1.hb_xml_attr_int)('category', payee.category), (0, _serialize_1.hb_xml_attr_int)('paymode', payee.payMode));
++const serializePayee = (payee) => (0, _serialize_1.hb_xml_tag)('<pay', (0, _serialize_1.hb_xml_attr_int)('key', payee.key), (0, _serialize_1.hb_xml_attr_int)('flags', payee.flags), (0, _serialize_1.hb_xml_attr_txt)('name', payee.name), (0, _serialize_1.hb_xml_attr_int)('category', payee.category), (0, _serialize_1.hb_xml_attr_int)('paymode', payee.payMode), (0, _serialize_1.hb_xml_attr_txt_crlf)('notes', payee.notes));
+ exports.serializePayee = serializePayee;
+diff --git a/node_modules/xhb/dist/entities/properties.d.ts b/node_modules/xhb/dist/entities/properties.d.ts
+index e9d545c..01935e6 100644
+--- a/node_modules/xhb/dist/entities/properties.d.ts
++++ b/node_modules/xhb/dist/entities/properties.d.ts
+@@ -1,5 +1,5 @@
+ import { Node } from 'xml-parser';
+-import type { gCharP, gUInt32, gUShort } from './_g_types';
++import type { gCharP, gDouble, gUInt32, gUShort } from './_g_types';
+ export interface Properties {
+     owner: gCharP;
+     baseCurrency: gUInt32;
+@@ -7,6 +7,8 @@ export interface Properties {
+     vehicleScheduledTransactionMode: gUShort;
+     vehicleScheduledTransactionWeekDay: gUShort;
+     vehicleScheduledTransactionNumberOfDays: gUShort;
++    vehicleScheduledTransactionNumberOfMonths?: gUShort;
++    earnByHour?: gDouble;
+ }
+ export declare enum VehicleScheduledTransactionMode {
+     WEEKDAY,
+diff --git a/node_modules/xhb/dist/entities/properties.js b/node_modules/xhb/dist/entities/properties.js
+index 4f78a77..24ec98a 100644
+--- a/node_modules/xhb/dist/entities/properties.js
++++ b/node_modules/xhb/dist/entities/properties.js
+@@ -16,8 +16,11 @@ function parseProperties({ attributes }) {
+         vehicleScheduledTransactionMode: (0, _parse_1.atoi)(attributes.auto_smode),
+         vehicleScheduledTransactionWeekDay: (0, _parse_1.atoi)(attributes.auto_weekday),
+         vehicleScheduledTransactionNumberOfDays: (0, _parse_1.atoi)(attributes.auto_nbdays),
++        /* attributs des versions récentes de HomeBank (patch ticket2homebank) */
++        vehicleScheduledTransactionNumberOfMonths: attributes.auto_nbmonths === undefined ? undefined : (0, _parse_1.atoi)(attributes.auto_nbmonths),
++        earnByHour: (0, _parse_1.parseGDouble)(attributes.earnbyh), /* montant décimal (hb_xml_append_amt) */
+     };
+ }
+ exports.parseProperties = parseProperties;
+-const serializeProperties = (properties) => (0, _serialize_1.hb_xml_tag)('<properties', (0, _serialize_1.hb_xml_attr_txt)('title', properties.owner), (0, _serialize_1.hb_xml_attr_int)('curr', properties.baseCurrency), (0, _serialize_1.hb_xml_attr_int)('car_category', properties.vehicleCategory), (0, _serialize_1.hb_xml_attr_int0)('auto_smode', properties.vehicleScheduledTransactionMode), (0, _serialize_1.hb_xml_attr_int)('auto_weekday', properties.vehicleScheduledTransactionWeekDay), (0, _serialize_1.hb_xml_attr_int)('auto_nbdays', properties.vehicleScheduledTransactionNumberOfDays));
++const serializeProperties = (properties) => (0, _serialize_1.hb_xml_tag)('<properties', (0, _serialize_1.hb_xml_attr_txt)('title', properties.owner), (0, _serialize_1.hb_xml_attr_int)('curr', properties.baseCurrency), (0, _serialize_1.hb_xml_attr_int)('car_category', properties.vehicleCategory), (0, _serialize_1.hb_xml_attr_int0)('auto_smode', properties.vehicleScheduledTransactionMode), (0, _serialize_1.hb_xml_attr_int)('auto_weekday', properties.vehicleScheduledTransactionWeekDay), (0, _serialize_1.hb_xml_attr_int0)('auto_nbmonths', properties.vehicleScheduledTransactionNumberOfMonths), (0, _serialize_1.hb_xml_attr_int)('auto_nbdays', properties.vehicleScheduledTransactionNumberOfDays), (0, _serialize_1.hb_xml_attr_amt)('earnbyh', properties.earnByHour));
+ exports.serializeProperties = serializeProperties;

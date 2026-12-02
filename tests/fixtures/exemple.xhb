@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<homebank v="1.6000000000000001" d="051003">
+<properties title="Exemple" curr="1" auto_smode="0" auto_weekday="1" auto_nbmonths="0" auto_nbdays="3" earnbyh="12.5"/>
+<cur key="1" flags="0" iso="EUR" name="Euro" symb="€" syprf="0" dchar="," gchar=" " frac="2" rate="0" mdate="0"/>
+<account key="1" pos="1" type="1" curr="1" name="Compte courant" initial="100.5" minimum="0" maximum="0" cheque1="5" cheque2="9" website="https://exemple.invalid" notes="Note du compte" tpl="2" grp="1" ccday="15" rdate="738000"/>
+<account key="2" flags="2" pos="2" type="1" curr="1" name="Epargne" initial="0" minimum="0" maximum="0"/>
+<pay key="1" flags="1" name="Commerce exemple" category="1" paymode="6" notes="Une note"/>
+<cat key="1" name="Alimentation"/>
+<cat key="2" parent="1" flags="1" name="Chat"/>
+<cat key="3" parent="1" flags="1" name="Litiere"/>
+<asg key="1" flags="1800" pos="1" name="COMMERCE EXEMPLE" notes="Une note" payee="1" category="1" paymode="6" amount="0" tags="bio local"/>
+<asg key="2" flags="1800" pos="2" name="ABONNEMENT" payee="1" category="3" paymode="6" amount="-32"/>
+<fav key="1" amount="-32" account="1" payee="1" category="3" recflg="1" nextdate="739000" every="1" unit="2"/>
+<fav key="2" amount="-57" account="1" payee="1" category="2" wording="Planifiee" info="REFERENCE" nextdate="739000" every="1"/>
+<fav key="3" amount="-10" account="1" damt="-12" dst_account="2" paymode="4" grpflg="1" st="1" flags="2" payee="1" category="1" wording="Virement planifie" info="REF" tags="a b" recflg="3" nextdate="739000" every="1" unit="2" limit="12" weekend="1" gap="2" ordn="2" wkdy="3"/>
+<ope date="738500" amount="-20.5" account="1" paymode="6" st="2" flags="2" payee="1" category="1" wording="Courses exemple"/>
+<ope date="738501" amount="-58.020000000000003" account="1" paymode="6" st="2" flags="256" payee="1" wording="Ticket exemple" info="REFERENCE" scat="2||3" samt="-29.879999999999999||-28.140000000000001" smem="||"/>
+<ope date="738502" amount="250" account="1" st="2" flags="2" payee="1" category="1" wording="Remboursement exemple"/>
+<ope date="738503" amount="-50" account="1" damt="-55" dst_account="2" paymode="5" grpflg="1" st="1" flags="2" payee="1" category="1" wording="Virement exemple" info="REF" tags="x y" kxfer="7"/>
+</homebank>

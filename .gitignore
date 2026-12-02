@@ -28,3 +28,14 @@ Thumbs.db
 
 # Modèles de langue Tesseract (téléchargés)
 tessdata/
+
+# Images de débogage (copies de tickets)
+debug/
+
+# Exemple fictif de .xhb pour les tests (les vrais fichiers restent ignorés)
+!tests/fixtures/*.xhb
+
+# Archives (par ex. les sources de HomeBank, consultées en local seulement)
+*.tar.gz
+*.tgz
+*.zip
