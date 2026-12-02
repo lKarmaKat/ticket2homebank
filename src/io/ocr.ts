@@ -23,6 +23,15 @@ export const DEFAULT_OCR_CONFIG: OcrConfig = {
  * sur le disque, rien ne sort de la machine.
  */
 export function runOcr(image: Buffer, config: OcrConfig = DEFAULT_OCR_CONFIG): Promise<string> {
+  return runTesseract(image, config, []);
+}
+
+/** Même chose, mais renvoie le TSV (un mot par ligne, avec cadre et confiance). */
+export function runOcrTsv(image: Buffer, config: OcrConfig = DEFAULT_OCR_CONFIG): Promise<string> {
+  return runTesseract(image, config, ["-c", "tessedit_create_tsv=1"]);
+}
+
+function runTesseract(image: Buffer, config: OcrConfig, outputFormat: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const args = [
       "stdin",
@@ -33,6 +42,7 @@ export function runOcr(image: Buffer, config: OcrConfig = DEFAULT_OCR_CONFIG): P
       config.lang,
       "--psm",
       String(config.psm),
+      ...outputFormat,
     ];
     const child = spawn(config.tesseractPath, args, { stdio: ["pipe", "pipe", "pipe"] });
     const out: Buffer[] = [];

@@ -8,7 +8,8 @@ import { emptyState, markProcessed } from "../../src/core/state.js";
 import { extractTicketText } from "../../src/io/extract.js";
 import { hashFile, listTicketFiles, loadState, saveState } from "../../src/io/ingest.js";
 import { DEFAULT_OCR_CONFIG } from "../../src/io/ocr.js";
-import { preprocessImage } from "../../src/io/preprocess.js";
+import { drawSegmentation } from "../../src/io/debugOverlay.js";
+import { DEFAULT_PREPROCESS, preprocessImage } from "../../src/io/preprocess.js";
 
 let dir: string;
 beforeAll(async () => {
@@ -60,6 +61,38 @@ describe("prétraitement", () => {
     expect(meta.format).toBe("png");
     expect(meta.width).toBe(1600);
     expect(meta.channels).toBe(1);
+  });
+
+  it("signale chaque étape dans l'ordre, en PNG", async () => {
+    const img = await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#dddddd" } }).jpeg().toBuffer();
+    const seen: string[] = [];
+    await preprocessImage(img, {
+      ...DEFAULT_PREPROCESS,
+      onStep: async (name, buf) => {
+        seen.push(name);
+        expect((await sharp(buf).metadata()).format).toBe("png");
+      },
+    });
+    expect(seen).toEqual(["01-orientee", "02-rognee", "03-redressee", "04-rognee-serree", "05-taille", "06-contraste", "07-final"]);
+  });
+
+  it("le contraste local (CLAHE) donne aussi une image en niveaux de gris", async () => {
+    const img = await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#888888" } }).png().toBuffer();
+    const out = await preprocessImage(img, { ...DEFAULT_PREPROCESS, clahe: true });
+    expect((await sharp(out).metadata()).channels).toBe(1);
+  });
+
+  it("dessine la segmentation sans changer la taille de l'image", async () => {
+    const img = await preprocessImage(
+      await sharp({ create: { width: 700, height: 500, channels: 3, background: "#fff" } }).png().toBuffer(),
+    );
+    const meta0 = await sharp(img).metadata();
+    const out = await drawSegmentation(img, [
+      { block: 1, line: 1, left: 10, top: 20, width: 100, height: 30, conf: 95, text: "OK" },
+      { block: 1, line: 2, left: 10, top: 80, width: 100, height: 30, conf: 40, text: "??" },
+    ]);
+    const meta1 = await sharp(out).metadata();
+    expect([meta1.width, meta1.height]).toEqual([meta0.width, meta0.height]);
   });
 
   it("réduit une image trop large", async () => {
